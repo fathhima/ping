@@ -2,6 +2,9 @@ import express from "express";
 import type { ErrorRequestHandler } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
+import { z } from "zod";
+import { ChatError } from "./services/chat.service.js";
+import type { ChatService } from "./services/chat.service.js";
 import { ObjectId } from "mongodb";
 import type { Db } from "mongodb";
 import { sessionMiddleware } from "./middleware/session.js";
@@ -26,7 +29,13 @@ function parseCursor(value: unknown): HistoryCursor {
   }
 }
 
-export function createApp(db: Db, secret: string, production: boolean) {
+export function createApp(
+  db: Db,
+  secret: string,
+  production: boolean,
+  chat: ChatService,
+  maxMessageLength: number,
+) {
   const app = express();
   const repository = new MessageRepository(db);
   app.use(helmet());
@@ -69,6 +78,38 @@ export function createApp(db: Db, secret: string, production: boolean) {
       before,
     );
     res.json(result);
+  });
+  app.post("/api/chat", async (req, res) => {
+    const parsed = z
+      .object({
+        clientMessageId: z.string().uuid(),
+        text: z.string().trim().min(1).max(maxMessageLength),
+      })
+      .strict()
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: {
+          code: "invalid_request",
+          message: "Provide a UUID and a nonempty message within the size limit.",
+        },
+      });
+      return;
+    }
+    try {
+      const result = await chat.send(
+        res.locals.conversationId as string,
+        parsed.data.clientMessageId,
+        parsed.data.text,
+      );
+      res.json(result);
+    } catch (error) {
+      if (error instanceof ChatError) {
+        res.status(error.status).json({ error: { code: error.code, message: error.message } });
+        return;
+      }
+      throw error;
+    }
   });
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
     void _next;

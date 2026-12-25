@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import type { Collection, Db } from "mongodb";
+import type { TokenUsage } from "../llm/llm-client.js";
 
 export type MessageStatus = "generating" | "complete" | "partial" | "failed";
 export interface Message {
@@ -12,6 +13,9 @@ export interface Message {
   updatedAt: Date;
   clientMessageId?: string;
   replyTo?: ObjectId;
+  model?: string;
+  provider?: string;
+  usage?: TokenUsage;
 }
 
 export interface HistoryCursor {
@@ -58,12 +62,40 @@ export class MessageRepository {
     await this.messages.insertOne(message);
     return message;
   }
-  updateAssistant(conversationId: string, id: ObjectId, content: string, status: MessageStatus) {
+  updateAssistant(
+    conversationId: string,
+    id: ObjectId,
+    content: string,
+    status: MessageStatus,
+    metadata: { model?: string; provider?: string; usage?: TokenUsage } = {},
+  ) {
     return this.messages.findOneAndUpdate(
       { _id: id, conversationId, role: "assistant" },
-      { $set: { content, status, updatedAt: new Date() } },
+      { $set: { content, status, updatedAt: new Date(), ...metadata } },
       { returnDocument: "after" },
     );
+  }
+  findAssistant(conversationId: string, replyTo: ObjectId) {
+    return this.messages.findOne({ conversationId, role: "assistant", replyTo });
+  }
+  async getContext(conversationId: string, current: Message, limit: number) {
+    const previous =
+      limit > 1
+        ? await this.messages
+            .find({
+              conversationId,
+              status: "complete",
+              $or: [
+                { createdAt: { $lt: current.createdAt } },
+                { createdAt: current.createdAt, _id: { $lt: current._id } },
+              ],
+            })
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit - 1)
+            .toArray()
+        : [];
+    // MongoDB treats limit(0) as unlimited.
+    return [...(limit > 1 ? previous.reverse() : []), current];
   }
   async listHistory(conversationId: string, limit: number, before?: HistoryCursor) {
     const filter = before
