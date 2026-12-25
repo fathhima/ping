@@ -5,11 +5,14 @@ import { createApp } from "./app.js";
 import { MessageRepository } from "./repositories/message.repository.js";
 import { GeminiClient } from "./llm/gemini-client.js";
 import { ChatService } from "./services/chat.service.js";
+import { attachSockets } from "./realtime/socket.js";
 
 async function main() {
   const mongo = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);
+  const repository = new MessageRepository(mongo.db);
+  await repository.recoverInterrupted();
   const chat = new ChatService(
-    new MessageRepository(mongo.db),
+    repository,
     new GeminiClient(env.GEMINI_API_KEY, env.GEMINI_MODEL, env.MAX_OUTPUT_TOKENS),
     {
       maxContextMessages: env.MAX_CONTEXT_MESSAGES,
@@ -27,12 +30,19 @@ async function main() {
       env.MAX_MESSAGE_LENGTH,
     ),
   );
+  const io = attachSockets(
+    server,
+    chat,
+    env.SESSION_SECRET,
+    env.CLIENT_ORIGIN,
+    env.MAX_MESSAGE_LENGTH,
+  );
   server.listen(env.PORT, () => console.log(`Server listening on port ${env.PORT}`));
   let closing = false;
   const shutdown = () => {
     if (closing) return;
     closing = true;
-    server.close(() => {
+    void io.close().then(() => {
       void mongo
         .close()
         .then(() => {

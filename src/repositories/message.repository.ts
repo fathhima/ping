@@ -16,6 +16,7 @@ export interface Message {
   model?: string;
   provider?: string;
   usage?: TokenUsage;
+  attemptId?: string;
 }
 
 export interface HistoryCursor {
@@ -47,7 +48,7 @@ export class MessageRepository {
   findUser(conversationId: string, clientMessageId: string) {
     return this.messages.findOne({ conversationId, role: "user", clientMessageId });
   }
-  async createAssistant(conversationId: string, replyTo: ObjectId) {
+  async createAssistant(conversationId: string, replyTo: ObjectId, attemptId?: string) {
     const now = new Date();
     const message: Message = {
       _id: new ObjectId(),
@@ -56,6 +57,7 @@ export class MessageRepository {
       content: "",
       status: "generating",
       replyTo,
+      attemptId,
       createdAt: now,
       updatedAt: now,
     };
@@ -67,12 +69,35 @@ export class MessageRepository {
     id: ObjectId,
     content: string,
     status: MessageStatus,
-    metadata: { model?: string; provider?: string; usage?: TokenUsage } = {},
+    metadata: { model?: string; provider?: string; usage?: TokenUsage; attemptId?: string } = {},
   ) {
     return this.messages.findOneAndUpdate(
       { _id: id, conversationId, role: "assistant" },
       { $set: { content, status, updatedAt: new Date(), ...metadata } },
       { returnDocument: "after" },
+    );
+  }
+  findMessage(conversationId: string, id: ObjectId) {
+    return this.messages.findOne({ conversationId, _id: id });
+  }
+  claimRetry(conversationId: string, id: ObjectId, attemptId: string) {
+    return this.messages.findOneAndUpdate(
+      { conversationId, _id: id, role: "assistant", status: { $in: ["failed", "partial"] } },
+      {
+        $set: { status: "generating", content: "", attemptId, updatedAt: new Date() },
+        $unset: { usage: "" },
+      },
+      { returnDocument: "after" },
+    );
+  }
+  async recoverInterrupted() {
+    await this.messages.updateMany(
+      { role: "assistant", status: "generating", content: "" },
+      { $set: { status: "failed", updatedAt: new Date() } },
+    );
+    await this.messages.updateMany(
+      { role: "assistant", status: "generating", content: { $ne: "" } },
+      { $set: { status: "partial", updatedAt: new Date() } },
     );
   }
   findAssistant(conversationId: string, replyTo: ObjectId) {
