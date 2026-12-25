@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Ping — Your space to think</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/chat.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="About this chat">
+      <a class="brand" href="/" aria-label="Ping home"><span class="brand-mark">✳</span><span>ping<span class="brand-dot">.</span></span></a>
+      <div class="sidebar-intro">
+        <span class="eyebrow">YOUR THINKING SPACE</span>
+        <h2>A little clarity<br>goes a long way<span>.</span></h2>
+        <p>Talk through ideas, find answers, or just see where a question takes you.</p>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="sidebar-card"><span class="spark">✳</span><div><strong>Good to know</strong><p>Your conversation is saved in this browser.</p></div></div>
+        <p class="sidebar-foot">A quieter way to get things done.</p>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">✳</span> ping<span class="brand-dot">.</span></div>
+        <div class="topbar-title"><span class="topbar-icon">✳</span><div><strong>Chat</strong><span>Your personal thinking space</span></div></div>
+        <div class="connection" id="connection" role="status"><span class="status-dot"></span><span id="connection-text">Connecting</span></div>
+      </header>
+      <section class="chat-area" aria-label="Chat conversation">
+        <div class="conversation-wrap">
+          <div class="conversation-heading"><span class="eyebrow">YOUR CONVERSATION</span><span class="heading-line"></span><span class="private-label">✳ &nbsp;JUST YOU &amp; PING</span></div>
+          <div id="empty-state" class="welcome">
+            <div class="welcome-icon">✳</div>
+            <span class="eyebrow">A FRESH START</span>
+            <h1>What’s on your<br><em>mind today?</em></h1>
+            <p>Big idea or small question, I’m here to help you work through it.</p>
+            <div class="suggestions" aria-label="Suggested prompts">
+              <button type="button" class="suggestion" data-prompt="Help me brainstorm an idea"><span class="suggestion-icon">✳</span><span><strong>Explore an idea</strong><small>Let’s think it through</small></span><span class="arrow">↗</span></button>
+              <button type="button" class="suggestion" data-prompt="Help me understand a new topic"><span class="suggestion-icon alt">◇</span><span><strong>Learn something</strong><small>Make the complex simple</small></span><span class="arrow">↗</span></button>
+              <button type="button" class="suggestion" data-prompt="Help me make a plan"><span class="suggestion-icon third">↗</span><span><strong>Make a plan</strong><small>One step at a time</small></span><span class="arrow">↗</span></button>
+            </div>
+          </div>
+          <div id="messages" class="messages" role="log" aria-label="Chat messages" aria-relevant="additions" aria-live="polite"></div>
+        </div>
+      </section>
+      <footer class="composer-area">
+        <div class="composer-inner">
+          <div id="notice" class="notice" role="status" aria-live="polite"></div>
+          <form id="chat-form" class="composer">
+            <label class="sr-only" for="message-input">Message Ping</label>
+            <textarea id="message-input" rows="1" maxlength="4000" placeholder="Ask anything, or share what’s on your mind..." required></textarea>
+            <div class="composer-actions"><span class="composer-hint"><span>↵</span> Enter to send <span class="hint-divider">·</span> Shift + Enter for a new line</span><button id="send-button" class="send-button" type="submit" aria-label="Send message"><span>Send</span> <span aria-hidden="true">↗</span></button></div>
+          </form>
+          <p class="privacy">Ping uses Gemini. Please avoid sharing sensitive information. AI can make mistakes.</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
