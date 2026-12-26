@@ -10,7 +10,13 @@ import { attachSockets } from "./realtime/socket.js";
 async function main() {
   const mongo = await connectMongo(env.MONGODB_URI, env.MONGODB_DB_NAME);
   const repository = new MessageRepository(mongo.db);
-  await repository.recoverInterrupted();
+  try {
+    await repository.recoverInterrupted();
+  } catch (error) {
+    console.error("MongoDB interrupted-reply recovery failed.");
+    await mongo.close();
+    throw error;
+  }
   const chat = new ChatService(
     repository,
     new GeminiClient(env.GEMINI_API_KEY, env.GEMINI_MODEL, env.MAX_OUTPUT_TOKENS),
